@@ -10,7 +10,7 @@ on:
       ROOT_SIZE:
         description: "rootfs 扩容大小（GiB，默认 6）"
         required: false
-        default: "6"
+        default: "48"
 
 permissions:
   contents: write
