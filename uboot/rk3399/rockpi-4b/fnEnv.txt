@@ -1,3 +1,2 @@
-bootargs=root=PARTUUID=${uuid} rootfstype=ext4 rootwait console=ttyFIQ0 console=tty1 panic=10 init=/sbin/init net.ifnames=0 biosdevname=0
-bootdelay=2
-fdtfile=rockchip/rk3399-rock-pi-4b.dtb
+bootargs=root=LABEL=ROOTFS rootfstype=ext4 rootwait rw earlycon=uart8250,mmio32,0xff1a0000 console=ttyFIQ0 console=tty1
+bootdelay=1
