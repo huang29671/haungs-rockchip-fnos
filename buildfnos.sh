@@ -44,14 +44,21 @@ elif [[ ${#SOC_MATCHES[@]} -gt 1 ]]; then
 else
   UBOOT_PATH="${SOC_MATCHES[0]}"
   echo "✅ 使用设备目录: $UBOOT_PATH"
-  # Rock Pi 4B 专用：强制使用 Group B（idbloader.bin+uboot.img+trust.bin）
-# 避免与原作者遗留的 Group A 文件（idbloader.img/u-boot.itb）冲突
-DEVICE_LC=$(printf '%s' "$DEVICE" | tr '[:upper:]' '[:lower:]')
-if [[ "$DEVICE_LC" == "rockpi-4b" ]]; then
-  echo "ℹ️ Rock Pi 4B 自动锁定 BOOT_GROUP=B（忽略 Group A 遗留文件）"
-  BOOT_GROUP_RAW="B"
-else
-  BOOT_GROUP_RAW="${BOOT_GROUP:-auto}"
+
+  # ==================== 核心修复：启动格式判定逻辑 ====================
+  # Rock Pi 4B 强制锁定 Group B，完全无视外部传入的 BOOT_GROUP 参数
+  # 原因：已清理 Group A 冗余文件，Group A 启动会导致 PMIC 初始化错误、WiFi 供电失效
+  DEVICE_LC=$(printf '%s' "$DEVICE" | tr '[:upper:]' '[:lower:]')
+  if [[ "$DEVICE_LC" == "rockpi-4b" ]]; then
+    echo "ℹ️ Rock Pi 4B 强制锁定 BOOT_GROUP=B（已移除 Group A 冗余文件，防止启动故障）"
+    BOOT_GROUP_RAW="B"
+  else
+    # 非 Rock Pi 4B 设备，支持传入 BOOT_GROUP 参数或自动检测
+    BOOT_GROUP_RAW="${BOOT_GROUP:-auto}"
+  fi
+  # 统一转为大写，后续逻辑仅使用 BOOT_GROUP_UPPER
+  BOOT_GROUP_UPPER=$(printf '%s' "$BOOT_GROUP_RAW" | tr '[:lower:]' '[:upper:]')
+  # ================================================================
 fi
 
 ORIGINAL_IMG=$(find "$IMG_DIR" -maxdepth 1 -name "*.img" | head -n 1)
@@ -75,9 +82,6 @@ has_group_b=0
 
 [[ -f "$UBOOT_PATH/idbloader.img" && -f "$UBOOT_PATH/u-boot.itb" ]] && has_group_a=1
 [[ -f "$UBOOT_PATH/idbloader.bin" && -f "$UBOOT_PATH/uboot.img" && -f "$UBOOT_PATH/trust.bin" ]] && has_group_b=1
-
-BOOT_GROUP_RAW="${BOOT_GROUP:-auto}"
-BOOT_GROUP_UPPER=$(printf '%s' "$BOOT_GROUP_RAW" | tr '[:lower:]' '[:upper:]')
 
 if [[ "$BOOT_GROUP_UPPER" == "AUTO" ]]; then
   if [[ $has_group_a -eq 1 && $has_group_b -eq 1 ]]; then
