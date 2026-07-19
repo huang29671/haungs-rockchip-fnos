@@ -75,7 +75,15 @@ has_group_b=0
 [[ -f "$UBOOT_PATH/idbloader.img" && -f "$UBOOT_PATH/u-boot.itb" ]] && has_group_a=1
 [[ -f "$UBOOT_PATH/idbloader.bin" && -f "$UBOOT_PATH/uboot.img" && -f "$UBOOT_PATH/trust.bin" ]] && has_group_b=1
 
-BOOT_GROUP_RAW="${BOOT_GROUP:-auto}"
+# Rock Pi 4B 专用：强制使用 Group B（idbloader.bin+uboot.img+trust.bin）
+# 避免与原作者遗留的 Group A 文件冲突，且覆盖 BOOT_GROUP 环境变量
+DEVICE_LC=$(printf '%s' "$DEVICE" | tr '[:upper:]' '[:lower:]')
+if [[ "$DEVICE_LC" == "rockpi-4b" ]]; then
+  echo "ℹ️ Rock Pi 4B 自动锁定 BOOT_GROUP=B（忽略 Group A 遗留文件）"
+  BOOT_GROUP_RAW="B"
+else
+  BOOT_GROUP_RAW="${BOOT_GROUP:-auto}"
+fi
 BOOT_GROUP_UPPER=$(printf '%s' "$BOOT_GROUP_RAW" | tr '[:lower:]' '[:upper:]')
 
 if [[ "$BOOT_GROUP_UPPER" == "AUTO" ]]; then
