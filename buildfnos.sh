@@ -44,6 +44,13 @@ elif [[ ${#SOC_MATCHES[@]} -gt 1 ]]; then
 else
   UBOOT_PATH="${SOC_MATCHES[0]}"
   echo "✅ 使用设备目录: $UBOOT_PATH"
+  # Rock Pi 4B 专用：强制使用 Group B（idbloader.bin+uboot.img+trust.bin）
+# 避免与原作者遗留的 Group A 文件（idbloader.img/u-boot.itb）冲突
+DEVICE_LC=$(printf '%s' "$DEVICE" | tr '[:upper:]' '[:lower:]')
+if [[ "$DEVICE_LC" == "rockpi-4b" ]]; then
+  echo "ℹ️ Rock Pi 4B 自动锁定 BOOT_GROUP=B（忽略 Group A 遗留文件）"
+  BOOT_GROUP_RAW="B"
+fi
 fi
 
 ORIGINAL_IMG=$(find "$IMG_DIR" -maxdepth 1 -name "*.img" | head -n 1)
@@ -145,19 +152,21 @@ else
   echo "ℹ️ 未找到 $EXTLINUX_CONF_PATH，跳过处理"
 fi
 
-# 如果 boot 分区中不存在 dtb 文件，则从 uboot 路径复制到 dtb/rockchip（仅复制一个 dtb）
+# Rock Pi 4B: 强制覆盖 DTB，避免飞牛原版错误 DTB 导致 WiFi 挂掉
 shopt -s nullglob
 DTB_FILES=("$UBOOT_PATH"/*.dtb)
-if [[ -e "${DTB_FILES[0]}" ]]; then
-  DTB_TARGET_DIR="$BOOT_MOUNT/dtb/rockchip"
-  dtb_file="${DTB_FILES[0]}"
+if [[ ${#DTB_FILES[@]} -eq 0 ]]; then
+  echo "❌ 未在 $UBOOT_PATH 中找到 DTB 文件"
+  exit 1
+fi
+DTB_TARGET_DIR="$BOOT_MOUNT/dtb/rockchip"
+sudo mkdir -p "$DTB_TARGET_DIR"
+for dtb_file in "${DTB_FILES[@]}"; do
   dtb_filename=$(basename "$dtb_file")
   dest="$DTB_TARGET_DIR/$dtb_filename"
-  if [[ ! -f "$dest" ]]; then
-    echo "✏️ 复制缺失的 DTB 文件: $dtb_filename -> dtb/rockchip"
-    sudo cp "$dtb_file" "$dest" || { echo "❌ 复制 $dtb_filename 失败"; exit 1; }
-  fi
-fi
+  echo "✏️ 强制覆盖 DTB 文件: $dtb_filename"
+  sudo cp "$dtb_file" "$dest" || { echo "❌ 复制 $dtb_filename 失败"; exit 1; }
+done
 
 sudo umount "$BOOT_MOUNT" || { echo "❌ 卸载 boot 分区失败"; exit 1; }
 
