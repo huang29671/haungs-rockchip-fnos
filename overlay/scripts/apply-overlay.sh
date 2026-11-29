@@ -113,9 +113,9 @@ wifi_fix() {
       for name in "brcmfmac43430b0-sdio.bin" "brcmfmac43430-sdio.bin"; do
         local tgt="$dir/$name"
         if [[ ! -f "$tgt" ]]; then
-          cp -f "$work/$WIFI_FW_BIN" "$tgt" && say "  补齐兜底 $(name)"
+          cp -f "$work/$WIFI_FW_BIN" "$tgt" && say "  补齐兜底 $name"
         else
-          say "  已存在，保留原文件 $(name)"
+          say "  已存在，保留原文件 $name"
         fi
       done
     fi
