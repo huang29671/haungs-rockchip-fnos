@@ -1,0 +1,12 @@
+[Unit]
+Description=Disable wireless power saving for NAS stability
+After=network.target
+ConditionPathIsDirectory=/sys/class/net
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/bin/bash -c 'for i in /sys/class/net/wl*; do [ -e "$i" ] || continue; n=$(basename "$i"); iw dev "$n" set power_save off || true; done'
+
+[Install]
+WantedBy=multi-user.target

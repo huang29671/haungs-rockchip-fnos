@@ -1,0 +1,14 @@
+[Unit]
+Description=FnOS Lite first-boot tuning (BBR / wifi powersave)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/fnos-lite/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fnos-firstboot-tune.sh
+RemainAfterExit=yes
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

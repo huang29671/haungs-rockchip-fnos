@@ -1,10 +1,12 @@
 #!/bin/bash
 # FNNAS 镜像自动修改与打包脚本（CI / GitHub Actions 专用）
+# [Lite v0.1 改造] 新增 rootfs 定制层：WiFi(AP6236) 修复 + 系统优化
+# 定制开关集中在仓库根 build.conf，无需改 workflow
 
 set -euo pipefail
 
 echo "========================================"
-echo "FNNAS 镜像自动修改与打包脚本 (CI版)"
+echo "FNNAS 镜像自动修改与打包脚本 (CI版 / Lite v0.1)"
 echo "========================================"
 echo
 
@@ -19,6 +21,19 @@ ROOT_SIZE="${ROOT_SIZE:-6}"   # GiB（默认 6）
 
 ROOT_MOUNT="/mnt/fnnas_root"
 BOOT_MOUNT="/mnt/fnnas_boot"
+
+# ==================== Lite 定制开关 ====================
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "$SCRIPT_DIR/build.conf" ]]; then
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/build.conf"
+  echo "✅ 已加载 build.conf"
+fi
+WIFI_FIX="${WIFI_FIX:-1}"
+SYS_TUNE="${SYS_TUNE:-1}"
+IMAGE_SUFFIX="${IMAGE_SUFFIX:-lite}"
+echo "   开关: WIFI_FIX=$WIFI_FIX SYS_TUNE=$SYS_TUNE 后缀=$IMAGE_SUFFIX"
+echo
 
 mkdir -p "$OUT_DIR" || { echo "❌ 创建输出目录失败"; exit 1; }
 
@@ -66,7 +81,9 @@ ORIGINAL_IMG=$(find "$IMG_DIR" -maxdepth 1 -name "*.img" | head -n 1)
 echo "✅ 找到原始镜像: $ORIGINAL_IMG"
 
 TIMESTAMP=$(date +%Y%m%d)
-MODIFIED_IMG="$OUT_DIR/${DEVICE}_${TIMESTAMP}.img"
+SUFFIX_PART=""
+[[ -n "$IMAGE_SUFFIX" ]] && SUFFIX_PART="_${IMAGE_SUFFIX}"
+MODIFIED_IMG="$OUT_DIR/${DEVICE}_${TIMESTAMP}${SUFFIX_PART}.img"
 
 echo "📋 创建镜像副本:"
 echo "   $MODIFIED_IMG"
@@ -190,6 +207,19 @@ else
   echo "⚠️ 未找到 resize-rootfs.sh"
 fi
 
+echo
+echo "4️⃣ Lite 定制层注入（WiFi + 系统优化）"
+if [[ -x "$SCRIPT_DIR/overlay/scripts/apply-overlay.sh" || -f "$SCRIPT_DIR/overlay/scripts/apply-overlay.sh" ]]; then
+  if sudo -E bash "$SCRIPT_DIR/overlay/scripts/apply-overlay.sh" "$ROOT_MOUNT" "$DEVICE"; then
+    echo "✅ 定制层注入成功"
+  else
+    # 初级包策略：定制层失败不阻断出包，但日志里必须可见
+    echo "⚠️ 定制层注入失败，继续生成基础包（请查看上面日志）"
+  fi
+else
+  echo "⚠️ 未找到 overlay/scripts/apply-overlay.sh，跳过定制层"
+fi
+
 sudo umount "$ROOT_MOUNT" || { echo "❌ 卸载 root 分区失败"; exit 1; }
 
 cleanup
@@ -201,5 +231,6 @@ echo "🎉 处理完成"
 echo "📦 设备: $DEVICE"
 echo "📁 输出目录: $OUT_DIR"
 echo "📦 镜像文件: $(basename "$MODIFIED_IMG")"
+echo "🧩 定制: WiFi=$WIFI_FIX 优化=$SYS_TUNE"
 echo "========================================"
 exit 0
